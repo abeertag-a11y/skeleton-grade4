@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Science Quiz</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  min-height: 100vh; padding: 20px; color: #333;
+}
+.container { max-width: 700px; margin: 0 auto; }
+.header { text-align: center; color: #fff; padding: 30px 20px; }
+.header h1 { font-size: 28px; font-weight: 700; margin-bottom: 8px; text-shadow: 0 2px 10px rgba(0,0,0,0.2); }
+.header .meta { font-size: 14px; opacity: 0.9; }
+.progress-bar { background: rgba(255,255,255,0.3); border-radius: 10px; height: 8px; margin: 20px 0; overflow: hidden; }
+.progress-fill { background: #fff; height: 100%; width: 0%; transition: width 0.4s ease; border-radius: 10px; }
+.question { background: #fff; border-radius: 16px; padding: 30px; box-shadow: 0 10px 40px rgba(0,0,0,0.15); display: none; }
+.question.active { display: block; }
+.q-header { display: flex; justify-content: space-between; margin-bottom: 20px; font-size: 13px; color: #888; }
+.q-number { font-weight: 600; color: #667eea; }
+.q-text { font-size: 18px; font-weight: 600; line-height: 1.5; margin-bottom: 25px; color: #222; }
+.options { display: flex; flex-direction: column; gap: 12px; }
+.option-wrapper { display: flex; flex-direction: column; }
+.option {
+  display: flex; align-items: flex-start; gap: 14px; padding: 16px 18px;
+  border: 2px solid #e8e8e8; border-radius: 12px; background: #fafafa;
+  cursor: pointer; transition: all 0.2s; text-align: left; font-size: 15px; width: 100%;
+}
+[dir="rtl"] .option { text-align: right; flex-direction: row-reverse; }
+.option:hover:not(.disabled) { border-color: #667eea; background: #f5f3ff; }
+.option.selected { border-color: #667eea; background: #ede9fe; }
+.option.correct { border-color: #22c55e; background: #dcfce7; }
+.option.incorrect { border-color: #ef4444; background: #fee2e2; }
+.option.disabled { cursor: default; }
+.option.show-correct { border-color: #22c55e; background: #dcfce7; }
+.opt-label {
+  display: flex; align-items: center; justify-content: center;
+  width: 32px; height: 32px; border-radius: 50%; background: #e8e8e8;
+  font-weight: 700; font-size: 14px; flex-shrink: 0;
+}
+.option.selected .opt-label { background: #667eea; color: #fff; }
+.option.correct .opt-label { background: #22c55e; color: #fff; }
+.option.incorrect .opt-label { background: #ef4444; color: #fff; }
+.option.show-correct .opt-label { background: #22c55e; color: #fff; }
+.opt-text { padding-top: 5px; line-height: 1.5; }
+
+/* Individual option feedback */
+.option-feedback {
+  margin: 8px 0 4px 46px;
+  padding: 12px 16px;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+[dir="rtl"] .option-feedback { margin-left: 0; margin-right: 46px; }
+.option-feedback.correct-feedback {
+  background: #dcfce7;
+  border-left: 3px solid #22c55e;
+}
+.option-feedback.incorrect-feedback {
+  background: #fef3f2;
+  border-left: 3px solid #fca5a5;
+}
+[dir="rtl"] .option-feedback.correct-feedback,
+[dir="rtl"] .option-feedback.incorrect-feedback {
+  border-left: none;
+  border-right: 3px solid;
+}
+[dir="rtl"] .option-feedback.correct-feedback { border-right-color: #22c55e; }
+[dir="rtl"] .option-feedback.incorrect-feedback { border-right-color: #fca5a5; }
+.feedback-status {
+  font-weight: 600;
+  margin-bottom: 4px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.feedback-status.correct { color: #166534; }
+.feedback-status.incorrect { color: #991b1b; }
+.feedback-rationale { color: #444; }
+
+/* Hint box */
+.hint-box {
+  margin: 12px 0;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+}
+.hint-toggle {
+  width: 100%;
+  padding: 10px 16px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  color: #92400e;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hint-toggle:hover { background: #fef3c7; }
+.hint-content {
+  padding: 0 16px;
+  max-height: 0;
+  overflow: hidden;
+  transition: max-height 0.3s, padding 0.3s;
+  font-size: 14px;
+  color: #78350f;
+  line-height: 1.5;
+}
+.hint-box.show .hint-content {
+  padding: 0 16px 12px;
+  max-height: 200px;
+}
+
+.next-btn {
+  margin-top: 20px; width: 100%; padding: 14px;
+  background: linear-gradient(135deg, #667eea, #764ba2); color: #fff; border: none;
+  border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+.next-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(102,126,234,0.4); }
+.hidden { display: none !important; }
+.results { background: #fff; border-radius: 16px; padding: 40px; text-align: center; box-shadow: 0 10px 40px rgba(0,0,0,0.15); display: none; }
+.results.active { display: block; }
+.results h2 { font-size: 28px; margin-bottom: 10px; color: #333; }
+.results .score { font-size: 64px; font-weight: 700; color: #667eea; margin: 20px 0; }
+.results .score-text { font-size: 18px; color: #666; margin-bottom: 30px; }
+.restart-btn {
+  padding: 14px 40px; background: linear-gradient(135deg, #667eea, #764ba2);
+  color: #fff; border: none; border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer;
+}
+
+/* Math CSS */
+.math, .math-block { font-family: "Cambria Math", "Times New Roman", Times, serif; font-style: italic; }
+.math-block { display: block; text-align: center; margin: 10px 0; font-size: 110%; }
+.frac { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; margin: 0 3px; font-size: 0.9em; }
+.frac-num { border-bottom: 1px solid currentColor; padding: 0 4px 2px; line-height: 1.2; }
+.frac-den { padding: 2px 4px 0; line-height: 1.2; }
+.sqrt { white-space: nowrap; }
+.sqrt-content { border-top: 1px solid currentColor; padding: 0 3px; margin-left: 2px; }
+sup, sub { font-size: 0.75em; }
+sup { vertical-align: super; }
+sub { vertical-align: sub; }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <h1>Science Quiz</h1>
+    <div class="meta">12 questions</div>
+    <div class="progress-bar"><div class="progress-fill"></div></div>
+  </div>
+  <div id="quiz-container">
+        <div class="question" data-index="0">
+          <div class="q-header">
+            <span class="q-number">Question 1</span>
+            <span class="q-of">/ 12</span>
+          </div>
+          <div class="q-text">True or False: Bones are soft and flexible to allow the body to bend easily.</div>
+          
+        <div class="hint-box">
+          <button class="hint-toggle" onclick="this.parentElement.classList.toggle('show')">
+            💡 Hint
+          </button>
+          <div class="hint-content">Think about the materials used to build a house frame; do they need to be floppy or stiff?</div>
+        </div>
+      
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="true" data-rationale="Bones must be hard and strong to provide a firm frame that supports the body and protects internal organs.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">False</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Bones must be hard and strong to provide a firm frame that supports the body and protects internal organs.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="false" data-rationale="If bones were soft, they would not be able to support the weight of the body or provide protection.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">True</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">If bones were soft, they would not be able to support the weight of the body or provide protection.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="1">
+          <div class="q-header">
+            <span class="q-number">Question 2</span>
+            <span class="q-of">/ 12</span>
+          </div>
+          <div class="q-text">True or False: The rib cage is specifically designed to protect the brain.</div>
+          
+        <div class="hint-box">
+          <button class="hint-toggle" onclick="this.parentElement.classList.toggle('show')">
+            💡 Hint
+          </button>
+          <div class="hint-content">Consider which part of your body is located inside your chest.</div>
+        </div>
+      
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="true" data-rationale="The rib cage protects the heart and lungs, while the skull is the part of the skeleton that protects the brain.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">False</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">The rib cage protects the heart and lungs, while the skull is the part of the skeleton that protects the brain.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="false" data-rationale="The rib cage is located in the chest area, which is far from where the brain is situated.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">True</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">The rib cage is located in the chest area, which is far from where the brain is situated.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="2">
+          <div class="q-header">
+            <span class="q-number">Question 3</span>
+            <span class="q-of">/ 12</span>
+          </div>
+          <div class="q-text">True or False: When a muscle moves a bone, it does so by pulling on it.</div>
+          
+        <div class="hint-box">
+          <button class="hint-toggle" onclick="this.parentElement.classList.toggle('show')">
+            💡 Hint
+          </button>
+          <div class="hint-content">Think about how a string is used to move a puppet.</div>
+        </div>
+      
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="false" data-rationale="While it might feel like muscles push, they actually only have the ability to pull bones toward them.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">False</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">While it might feel like muscles push, they actually only have the ability to pull bones toward them.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="true" data-rationale="Muscles work by contracting (getting shorter) and pulling on the bones they are joined to.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">True</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Muscles work by contracting (getting shorter) and pulling on the bones they are joined to.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="3">
+          <div class="q-header">
+            <span class="q-number">Question 4</span>
+            <span class="q-of">/ 12</span>
+          </div>
+          <div class="q-text">True or False: A scientific model is used to show how something looks or works when we cannot see it easily in real life.</div>
+          
+        <div class="hint-box">
+          <button class="hint-toggle" onclick="this.parentElement.classList.toggle('show')">
+            💡 Hint
+          </button>
+          <div class="hint-content">Think about why a student might build a skeleton out of straws and clay.</div>
+        </div>
+      
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="false" data-rationale="Models are essential tools in science for representing things that are too big, too small, or hidden from view.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">False</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Models are essential tools in science for representing things that are too big, too small, or hidden from view.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="true" data-rationale="Models help scientists visualize complex systems or hidden structures, like the internal human skeleton.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">True</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Models help scientists visualize complex systems or hidden structures, like the internal human skeleton.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="4">
+          <div class="q-header">
+            <span class="q-number">Question 5</span>
+            <span class="q-of">/ 12</span>
+          </div>
+          <div class="q-text">True or False: Scientists only use experiments to find answers to their questions.</div>
+          
+        <div class="hint-box">
+          <button class="hint-toggle" onclick="this.parentElement.classList.toggle('show')">
+            💡 Hint
+          </button>
+          <div class="hint-content">Recall the section about 'Working like a scientist' and the different ways to gather information.</div>
+        </div>
+      
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="false" data-rationale="While experiments are important, looking at books or identifying patterns in nature are also valid scientific methods.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">True</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">While experiments are important, looking at books or identifying patterns in nature are also valid scientific methods.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="true" data-rationale="Scientists use many types of enquiry, including research, pattern seeking, and classifying, in addition to experiments.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">False</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Scientists use many types of enquiry, including research, pattern seeking, and classifying, in addition to experiments.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="5">
+          <div class="q-header">
+            <span class="q-number">Question 6</span>
+            <span class="q-of">/ 12</span>
+          </div>
+          <div class="q-text">Exactly how many bones make up the adult human skeleton?</div>
+          
+        <div class="hint-box">
+          <button class="hint-toggle" onclick="this.parentElement.classList.toggle('show')">
+            💡 Hint
+          </button>
+          <div class="hint-content">The number is in the low 200s.</div>
+        </div>
+      
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="true" data-rationale="The text explicitly states that our skeletons are made of 206 bones of different sizes and shapes.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">206</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">The text explicitly states that our skeletons are made of 206 bones of different sizes and shapes.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="false" data-rationale="This is an underestimate of the total number of bones required to form the human frame.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">150</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This is an underestimate of the total number of bones required to form the human frame.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="false" data-rationale="While close, this does not match the specific biological figure provided in the science material.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">250</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">While close, this does not match the specific biological figure provided in the science material.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="This number is often associated with infants before their bones fuse, but adults have a specific, lower count.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">300</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This number is often associated with infants before their bones fuse, but adults have a specific, lower count.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="6">
+          <div class="q-header">
+            <span class="q-number">Question 7</span>
+            <span class="q-of">/ 12</span>
+          </div>
+          <div class="q-text">What happens to a muscle when it contracts to bend your arm?</div>
+          
+        <div class="hint-box">
+          <button class="hint-toggle" onclick="this.parentElement.classList.toggle('show')">
+            💡 Hint
+          </button>
+          <div class="hint-content">Think about what happens to a rubber band when you pull it tight versus when it is loose.</div>
+        </div>
+      
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="false" data-rationale="Muscles and bones are different types of tissues; one does not turn into the other during movement.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">It turns into bone temporarily</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Muscles and bones are different types of tissues; one does not turn into the other during movement.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="false" data-rationale="This describes relaxation, which allows the bone to be moved in the opposite direction by a different muscle.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">It gets longer and thinner</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">This describes relaxation, which allows the bone to be moved in the opposite direction by a different muscle.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="true" data-rationale="Contraction involves the muscle fibers tightening, which shortens the muscle and pulls the bone.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">It gets shorter and thicker</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Contraction involves the muscle fibers tightening, which shortens the muscle and pulls the bone.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="Muscles must change their length to create movement, and they cannot push bones.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">It stays the same size but pushes the bone</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Muscles must change their length to create movement, and they cannot push bones.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="7">
+          <div class="q-header">
+            <span class="q-number">Question 8</span>
+            <span class="q-of">/ 12</span>
+          </div>
+          <div class="q-text">Which type of scientific enquiry involves identifying trends or relationships in observations?</div>
+          
+        <div class="hint-box">
+          <button class="hint-toggle" onclick="this.parentElement.classList.toggle('show')">
+            💡 Hint
+          </button>
+          <div class="hint-content">Think about looking for a 'rule' that connects two different observations.</div>
+        </div>
+      
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="false" data-rationale="Classifying is about sorting things into groups based on characteristics, rather than identifying a measurement trend.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">Classifying</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Classifying is about sorting things into groups based on characteristics, rather than identifying a measurement trend.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="false" data-rationale="Fair testing is about changing one variable to see the effect on another, not necessarily looking for general trends.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">Fair testing</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Fair testing is about changing one variable to see the effect on another, not necessarily looking for general trends.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="false" data-rationale="Research focuses on finding existing information from external sources like books or the internet.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">Research</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Research focuses on finding existing information from external sources like books or the internet.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="true" data-rationale="Pattern seeking involves looking for regularities, such as the relationship between a bird's beak shape and its diet.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">Pattern seeking</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Pattern seeking involves looking for regularities, such as the relationship between a bird's beak shape and its diet.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="8">
+          <div class="q-header">
+            <span class="q-number">Question 9</span>
+            <span class="q-of">/ 12</span>
+          </div>
+          <div class="q-text">What are the internal parts of our bodies, such as the heart and lungs, called?</div>
+          
+        <div class="hint-box">
+          <button class="hint-toggle" onclick="this.parentElement.classList.toggle('show')">
+            💡 Hint
+          </button>
+          <div class="hint-content">This word describes parts of the body that have a specific function, like a 'musical instrument' for the body.</div>
+        </div>
+      
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="true" data-rationale="Organs are the internal parts of the body that perform specific, essential jobs to keep us alive.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">Organs</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Organs are the internal parts of the body that perform specific, essential jobs to keep us alive.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="false" data-rationale="Variables are factors in a scientific investigation that can be changed or measured.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">Variables</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Variables are factors in a scientific investigation that can be changed or measured.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="false" data-rationale="Muscles are a specific type of tissue used for movement, but 'organ' is the general term for heart, lungs, etc.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">Muscles</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Muscles are a specific type of tissue used for movement, but 'organ' is the general term for heart, lungs, etc.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="The skeleton is the frame that protects these internal parts, but it is not what they are called individually.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">Skeletons</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">The skeleton is the frame that protects these internal parts, but it is not what they are called individually.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="9">
+          <div class="q-header">
+            <span class="q-number">Question 10</span>
+            <span class="q-of">/ 12</span>
+          </div>
+          <div class="q-text">In a fair test, why do we keep most factors the same?</div>
+          
+        <div class="hint-box">
+          <button class="hint-toggle" onclick="this.parentElement.classList.toggle('show')">
+            💡 Hint
+          </button>
+          <div class="hint-content">If you changed five things at once, would you know which one made the lamp brighter?</div>
+        </div>
+      
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="true" data-rationale="By only changing one variable, scientists can be certain that any observed change was caused by that specific factor.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">To ensure we know which change caused the result</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">By only changing one variable, scientists can be certain that any observed change was caused by that specific factor.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="false" data-rationale="Keeping variables the same often makes experiments more controlled, but the goal is accuracy, not speed.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">To make the experiment finish faster</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Keeping variables the same often makes experiments more controlled, but the goal is accuracy, not speed.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="false" data-rationale="Fair testing is a method for data integrity, regardless of the cost of the materials used.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">To save money on equipment</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Fair testing is a method for data integrity, regardless of the cost of the materials used.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="Scientific choices are based on logic and the need for reliable data, not personal preference.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">Because scientists don't like variety</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Scientific choices are based on logic and the need for reliable data, not personal preference.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="10">
+          <div class="q-header">
+            <span class="q-number">Question 11</span>
+            <span class="q-of">/ 12</span>
+          </div>
+          <div class="q-text">Identify the bone: Which bone in the human body is the longest and is found in the upper leg?</div>
+          
+        <div class="hint-box">
+          <button class="hint-toggle" onclick="this.parentElement.classList.toggle('show')">
+            💡 Hint
+          </button>
+          <div class="hint-content">This bone connects your hip to your knee.</div>
+        </div>
+      
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="false" data-rationale="The lower leg contains two bones that are shorter than the single bone above the knee.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">Lower leg bone</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">The lower leg contains two bones that are shorter than the single bone above the knee.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="false" data-rationale="The upper arm bone is significantly shorter than the bone found in the leg.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">Upper arm bone</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">The upper arm bone is significantly shorter than the bone found in the leg.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="true" data-rationale="The thigh bone (also called the femur) is the longest and strongest bone in the human skeleton.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">Thigh bone</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">The thigh bone (also called the femur) is the longest and strongest bone in the human skeleton.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="The spine is a column of many small bones, not a single long bone in a limb.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">Spine</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">The spine is a column of many small bones, not a single long bone in a limb.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="11">
+          <div class="q-header">
+            <span class="q-number">Question 12</span>
+            <span class="q-of">/ 12</span>
+          </div>
+          <div class="q-text">Identify the skeletal part: Which part of the skeleton is made of many small bones and runs down the middle of your back?</div>
+          
+        <div class="hint-box">
+          <button class="hint-toggle" onclick="this.parentElement.classList.toggle('show')">
+            💡 Hint
+          </button>
+          <div class="hint-content">You can feel the 'bumps' of this structure if you run your hand down the center of your back.</div>
+        </div>
+      
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="false" data-rationale="The rib cage is located on the sides and front of the chest, though it attaches to the back.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">Rib cage</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">The rib cage is located on the sides and front of the chest, though it attaches to the back.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="false" data-rationale="The hip bones are located at the base of the torso, connecting the spine to the legs.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">Hip</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">The hip bones are located at the base of the torso, connecting the spine to the legs.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="true" data-rationale="The spine (or backbone) provides central support and is made of small bones called vertebrae that you can feel as bumps.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">Spine</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">The spine (or backbone) provides central support and is made of small bones called vertebrae that you can feel as bumps.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="The jaw is located in the head and is used for eating and speaking.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">Jaw</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">The jaw is located in the head and is used for eating and speaking.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      </div>
+  <div class="results" id="results">
+    <h2>Quiz Complete!</h2>
+    <div class="score" id="score">0%</div>
+    <div class="score-text" id="score-text"></div>
+    <button class="restart-btn" onclick="restart()">Try Again</button>
+  </div>
+</div>
+<script>
+const quizData = [{"question":"True or False: Bones are soft and flexible to allow the body to bend easily.","hint":"Think about the materials used to build a house frame; do they need to be floppy or stiff?","options":[{"label":"A","text":"False","isCorrect":true,"rationale":"Bones must be hard and strong to provide a firm frame that supports the body and protects internal organs."},{"label":"B","text":"True","isCorrect":false,"rationale":"If bones were soft, they would not be able to support the weight of the body or provide protection."}]},{"question":"True or False: The rib cage is specifically designed to protect the brain.","hint":"Consider which part of your body is located inside your chest.","options":[{"label":"A","text":"False","isCorrect":true,"rationale":"The rib cage protects the heart and lungs, while the skull is the part of the skeleton that protects the brain."},{"label":"B","text":"True","isCorrect":false,"rationale":"The rib cage is located in the chest area, which is far from where the brain is situated."}]},{"question":"True or False: When a muscle moves a bone, it does so by pulling on it.","hint":"Think about how a string is used to move a puppet.","options":[{"label":"A","text":"False","isCorrect":false,"rationale":"While it might feel like muscles push, they actually only have the ability to pull bones toward them."},{"label":"B","text":"True","isCorrect":true,"rationale":"Muscles work by contracting (getting shorter) and pulling on the bones they are joined to."}]},{"question":"True or False: A scientific model is used to show how something looks or works when we cannot see it easily in real life.","hint":"Think about why a student might build a skeleton out of straws and clay.","options":[{"label":"A","text":"False","isCorrect":false,"rationale":"Models are essential tools in science for representing things that are too big, too small, or hidden from view."},{"label":"B","text":"True","isCorrect":true,"rationale":"Models help scientists visualize complex systems or hidden structures, like the internal human skeleton."}]},{"question":"True or False: Scientists only use experiments to find answers to their questions.","hint":"Recall the section about 'Working like a scientist' and the different ways to gather information.","options":[{"label":"A","text":"True","isCorrect":false,"rationale":"While experiments are important, looking at books or identifying patterns in nature are also valid scientific methods."},{"label":"B","text":"False","isCorrect":true,"rationale":"Scientists use many types of enquiry, including research, pattern seeking, and classifying, in addition to experiments."}]},{"question":"Exactly how many bones make up the adult human skeleton?","hint":"The number is in the low 200s.","options":[{"label":"A","text":"206","isCorrect":true,"rationale":"The text explicitly states that our skeletons are made of 206 bones of different sizes and shapes."},{"label":"B","text":"150","isCorrect":false,"rationale":"This is an underestimate of the total number of bones required to form the human frame."},{"label":"C","text":"250","isCorrect":false,"rationale":"While close, this does not match the specific biological figure provided in the science material."},{"label":"D","text":"300","isCorrect":false,"rationale":"This number is often associated with infants before their bones fuse, but adults have a specific, lower count."}]},{"question":"What happens to a muscle when it contracts to bend your arm?","hint":"Think about what happens to a rubber band when you pull it tight versus when it is loose.","options":[{"label":"A","text":"It turns into bone temporarily","isCorrect":false,"rationale":"Muscles and bones are different types of tissues; one does not turn into the other during movement."},{"label":"B","text":"It gets longer and thinner","isCorrect":false,"rationale":"This describes relaxation, which allows the bone to be moved in the opposite direction by a different muscle."},{"label":"C","text":"It gets shorter and thicker","isCorrect":true,"rationale":"Contraction involves the muscle fibers tightening, which shortens the muscle and pulls the bone."},{"label":"D","text":"It stays the same size but pushes the bone","isCorrect":false,"rationale":"Muscles must change their length to create movement, and they cannot push bones."}]},{"question":"Which type of scientific enquiry involves identifying trends or relationships in observations?","hint":"Think about looking for a 'rule' that connects two different observations.","options":[{"label":"A","text":"Classifying","isCorrect":false,"rationale":"Classifying is about sorting things into groups based on characteristics, rather than identifying a measurement trend."},{"label":"B","text":"Fair testing","isCorrect":false,"rationale":"Fair testing is about changing one variable to see the effect on another, not necessarily looking for general trends."},{"label":"C","text":"Research","isCorrect":false,"rationale":"Research focuses on finding existing information from external sources like books or the internet."},{"label":"D","text":"Pattern seeking","isCorrect":true,"rationale":"Pattern seeking involves looking for regularities, such as the relationship between a bird's beak shape and its diet."}]},{"question":"What are the internal parts of our bodies, such as the heart and lungs, called?","hint":"This word describes parts of the body that have a specific function, like a 'musical instrument' for the body.","options":[{"label":"A","text":"Organs","isCorrect":true,"rationale":"Organs are the internal parts of the body that perform specific, essential jobs to keep us alive."},{"label":"B","text":"Variables","isCorrect":false,"rationale":"Variables are factors in a scientific investigation that can be changed or measured."},{"label":"C","text":"Muscles","isCorrect":false,"rationale":"Muscles are a specific type of tissue used for movement, but 'organ' is the general term for heart, lungs, etc."},{"label":"D","text":"Skeletons","isCorrect":false,"rationale":"The skeleton is the frame that protects these internal parts, but it is not what they are called individually."}]},{"question":"In a fair test, why do we keep most factors the same?","hint":"If you changed five things at once, would you know which one made the lamp brighter?","options":[{"label":"A","text":"To ensure we know which change caused the result","isCorrect":true,"rationale":"By only changing one variable, scientists can be certain that any observed change was caused by that specific factor."},{"label":"B","text":"To make the experiment finish faster","isCorrect":false,"rationale":"Keeping variables the same often makes experiments more controlled, but the goal is accuracy, not speed."},{"label":"C","text":"To save money on equipment","isCorrect":false,"rationale":"Fair testing is a method for data integrity, regardless of the cost of the materials used."},{"label":"D","text":"Because scientists don't like variety","isCorrect":false,"rationale":"Scientific choices are based on logic and the need for reliable data, not personal preference."}]},{"question":"Identify the bone: Which bone in the human body is the longest and is found in the upper leg?","hint":"This bone connects your hip to your knee.","options":[{"label":"A","text":"Lower leg bone","isCorrect":false,"rationale":"The lower leg contains two bones that are shorter than the single bone above the knee."},{"label":"B","text":"Upper arm bone","isCorrect":false,"rationale":"The upper arm bone is significantly shorter than the bone found in the leg."},{"label":"C","text":"Thigh bone","isCorrect":true,"rationale":"The thigh bone (also called the femur) is the longest and strongest bone in the human skeleton."},{"label":"D","text":"Spine","isCorrect":false,"rationale":"The spine is a column of many small bones, not a single long bone in a limb."}]},{"question":"Identify the skeletal part: Which part of the skeleton is made of many small bones and runs down the middle of your back?","hint":"You can feel the 'bumps' of this structure if you run your hand down the center of your back.","options":[{"label":"A","text":"Rib cage","isCorrect":false,"rationale":"The rib cage is located on the sides and front of the chest, though it attaches to the back."},{"label":"B","text":"Hip","isCorrect":false,"rationale":"The hip bones are located at the base of the torso, connecting the spine to the legs."},{"label":"C","text":"Spine","isCorrect":true,"rationale":"The spine (or backbone) provides central support and is made of small bones called vertebrae that you can feel as bumps."},{"label":"D","text":"Jaw","isCorrect":false,"rationale":"The jaw is located in the head and is used for eating and speaking."}]}];
+const tr = {"correct":"Correct!","incorrect":"Incorrect","next":"Next Question →","seeResults":"See Results","complete":"Quiz Complete!","scoreText":"You got {correct} out of {total} correct","tryAgain":"Try Again","rightAnswer":"Right answer","notQuite":"Not quite"};
+let currentQ = 0, correctCount = 0, answered = false;
+
+function init() {
+  document.querySelectorAll('.question').forEach((q, i) => q.classList.toggle('active', i === 0));
+  updateProgress();
+  document.querySelectorAll('.option').forEach(opt => opt.addEventListener('click', () => selectOption(opt)));
+  document.querySelectorAll('.next-btn').forEach(btn => btn.addEventListener('click', nextQuestion));
+}
+
+function selectOption(opt) {
+  if (answered) return;
+  answered = true;
+  const q = opt.closest('.question');
+  const options = q.querySelectorAll('.option');
+  const nextBtn = q.querySelector('.next-btn');
+  const isCorrect = opt.dataset.correct === 'true';
+  
+  // Mark all options as disabled
+  options.forEach(o => o.classList.add('disabled'));
+  
+  // Style selected option
+  opt.classList.add('selected', isCorrect ? 'correct' : 'incorrect');
+  
+  // Show correct answer if wrong
+  if (!isCorrect) {
+    const correctOpt = [...options].find(o => o.dataset.correct === 'true');
+    if (correctOpt) correctOpt.classList.add('show-correct');
+  }
+  
+  if (isCorrect) correctCount++;
+  
+  // Show feedback for ALL options that have rationale
+  options.forEach(o => {
+    const wrapper = o.closest('.option-wrapper');
+    const feedback = wrapper.querySelector('.option-feedback');
+    const rationale = o.dataset.rationale;
+    const isThisCorrect = o.dataset.correct === 'true';
+    
+    if (rationale && rationale.trim()) {
+      feedback.classList.remove('hidden');
+      feedback.classList.add(isThisCorrect ? 'correct-feedback' : 'incorrect-feedback');
+      
+      const statusEl = feedback.querySelector('.feedback-status');
+      statusEl.className = 'feedback-status ' + (isThisCorrect ? 'correct' : 'incorrect');
+      statusEl.innerHTML = isThisCorrect 
+        ? '✓ ' + tr.rightAnswer
+        : '✗ ' + tr.notQuite;
+    }
+  });
+  
+  nextBtn.classList.remove('hidden');
+  if (currentQ === quizData.length - 1) nextBtn.textContent = tr.seeResults;
+}
+
+function nextQuestion() {
+  answered = false;
+  currentQ++;
+  if (currentQ >= quizData.length) { showResults(); return; }
+  document.querySelectorAll('.question').forEach((q, i) => q.classList.toggle('active', i === currentQ));
+  updateProgress();
+}
+
+function updateProgress() {
+  document.querySelector('.progress-fill').style.width = (currentQ / quizData.length * 100) + '%';
+}
+
+function showResults() {
+  document.querySelectorAll('.question').forEach(q => q.classList.remove('active'));
+  document.getElementById('results').classList.add('active');
+  const pct = Math.round((correctCount / quizData.length) * 100);
+  document.getElementById('score').textContent = pct + '%';
+  document.getElementById('score-text').textContent = tr.scoreText.replace('{correct}', correctCount).replace('{total}', quizData.length);
+  document.querySelector('.progress-fill').style.width = '100%';
+}
+
+function restart() {
+  currentQ = 0; correctCount = 0; answered = false;
+  document.getElementById('results').classList.remove('active');
+  document.querySelectorAll('.question').forEach((q, i) => {
+    q.classList.toggle('active', i === 0);
+    q.querySelectorAll('.option').forEach(o => o.classList.remove('selected', 'correct', 'incorrect', 'disabled', 'show-correct'));
+    q.querySelectorAll('.option-feedback').forEach(f => {
+      f.classList.add('hidden');
+      f.classList.remove('correct-feedback', 'incorrect-feedback');
+    });
+    const btn = q.querySelector('.next-btn');
+    btn.classList.add('hidden');
+    btn.textContent = tr.next;
+  });
+  updateProgress();
+}
+
+init();
+</script>
+</body>
+</html>
